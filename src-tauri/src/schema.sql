@@ -1,15 +1,40 @@
 CREATE TABLE IF NOT EXISTS workspaces(
  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE,
- dir TEXT NOT NULL, log_path TEXT NOT NULL, cursor INTEGER NOT NULL DEFAULT 0, anchor TEXT NOT NULL DEFAULT ''
+ dir TEXT NOT NULL, log_path TEXT NOT NULL, cursor INTEGER NOT NULL DEFAULT 0, anchor TEXT NOT NULL DEFAULT '',
+ file_id TEXT NOT NULL DEFAULT '', high_water INTEGER NOT NULL DEFAULT 0,
+ generation INTEGER NOT NULL DEFAULT 1, last_scan_complete INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS issues(
  id INTEGER PRIMARY KEY AUTOINCREMENT, workspace INTEGER NOT NULL REFERENCES workspaces ON DELETE CASCADE,
- fingerprint TEXT NOT NULL, evidence TEXT NOT NULL, count INTEGER NOT NULL, last_seen INTEGER NOT NULL,
- resolved INTEGER NOT NULL DEFAULT 0, analysis TEXT NOT NULL DEFAULT '', UNIQUE(workspace,fingerprint)
+ fingerprint TEXT NOT NULL, evidence TEXT NOT NULL, context_logs TEXT NOT NULL DEFAULT '',
+ count INTEGER NOT NULL, log_time TEXT NOT NULL DEFAULT '', first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL,
+ status TEXT NOT NULL DEFAULT 'open', analysis TEXT NOT NULL DEFAULT '', analysis_meta TEXT NOT NULL DEFAULT '',
+ analysis_key TEXT NOT NULL DEFAULT '', review_by INTEGER NOT NULL DEFAULT 0, verify_count INTEGER NOT NULL DEFAULT 0,
+ UNIQUE(workspace,fingerprint)
 );
+CREATE INDEX IF NOT EXISTS idx_issues_ws_status ON issues(workspace,status);
 CREATE TABLE IF NOT EXISTS runs(
  id INTEGER PRIMARY KEY, workspace INTEGER NOT NULL REFERENCES workspaces ON DELETE CASCADE,
- time INTEGER NOT NULL DEFAULT (unixepoch()), summary TEXT NOT NULL
+ time INTEGER NOT NULL DEFAULT (unixepoch()), summary TEXT NOT NULL, complete INTEGER NOT NULL DEFAULT 1
 );
 CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY CHECK(id=1),gateway TEXT NOT NULL, model TEXT NOT NULL);
 INSERT OR IGNORE INTO settings VALUES(1,'','');
+CREATE TABLE IF NOT EXISTS issue_events(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, issue INTEGER NOT NULL REFERENCES issues ON DELETE CASCADE,
+ time INTEGER NOT NULL DEFAULT (unixepoch()), kind TEXT NOT NULL, detail TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_issue_events_issue ON issue_events(issue, id DESC);
+CREATE TABLE IF NOT EXISTS patches(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, issue INTEGER NOT NULL REFERENCES issues ON DELETE CASCADE,
+ rel_path TEXT NOT NULL, old_text TEXT NOT NULL, new_text TEXT NOT NULL, base_sha256 TEXT NOT NULL,
+ start_line INTEGER NOT NULL DEFAULT 1, applied_sha256 TEXT NOT NULL DEFAULT '',
+ backup_path TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'proposed',
+ created_at INTEGER NOT NULL DEFAULT (unixepoch()), applied_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_patches_issue_state ON patches(issue, state);
+CREATE TABLE IF NOT EXISTS seen_events(
+ workspace INTEGER NOT NULL REFERENCES workspaces ON DELETE CASCADE,
+ generation INTEGER NOT NULL, end_offset INTEGER NOT NULL, line_hash TEXT NOT NULL,
+ PRIMARY KEY(workspace, generation, end_offset)
+);
+CREATE INDEX IF NOT EXISTS idx_seen_events_hash ON seen_events(workspace, line_hash);

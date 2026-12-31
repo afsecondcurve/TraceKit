@@ -5,4 +5,5 @@ src-tauri/gen/
 *.db*
 *.log
 .env*
+__pycache__/
 .DS_Store
