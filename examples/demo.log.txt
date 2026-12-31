@@ -1,0 +1,5 @@
+[2026-12-01 08:00:00] production.INFO: Order queue ready
+[2026-12-01 08:01:02] production.ERROR: User 1001 missing in OrderService.php:128 token=example
+[2026-12-01 08:01:03] production.ERROR: User 1002 missing in OrderService.php:128 token=example
+[2026-12-01 08:03:10] production.CRITICAL: Queue worker timed out
+
